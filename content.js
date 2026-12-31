@@ -53,7 +53,7 @@ const SITE = {
   "antallPaForsiden": 0,
   "navn": "FAMILIENKARLSEN",
   "epost": "hei@familienkarlsen.no",
-  "instagram": "https://www.instagram.com/",
+  "instagram": "https://www.instagram.com/karlsenrunar/",
   "heroBilder": [],
   "heroVideo": "videos/test12-my1tvtvv.mp4",
   "heroTekst": [
