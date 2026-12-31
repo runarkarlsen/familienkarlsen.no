@@ -12,6 +12,8 @@
    heroBilder       Bildene som bytter på forsiden (hvert 5. sekund)
    heroVideo        Valgfri video på forsiden, f.eks. "videos/film.mp4"
                     (tom = bare bilder)
+   heroLyd          Valgfri lyd til forsidevideoen: start (spilles én gang),
+                    loop (gjentas) og volum (0–1). Startes med «Lyd på»-knappen.
    akkuratNa        «Akkurat nå»-boksen: vis (true/false), tekst og
                     oppdatert (dato, settes automatisk)
    heroTekst        Teksten nederst på forsiden. Hver linje = ny linje
@@ -61,6 +63,11 @@ const SITE = {
     "MINNER OG HISTORIER"
   ],
   "band": "HVA VI GJØR",
+  "heroLyd": {
+    "start": "videos/hulelyd-start-1-mybsvexr.mp3",
+    "loop": "videos/hulelyd-loop-1-mybsvlw2.wav",
+    "volum": 0.8
+  },
   "akkuratNa": {
     "vis": false,
     "tekst": "",
