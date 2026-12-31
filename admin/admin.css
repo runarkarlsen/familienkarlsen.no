@@ -158,6 +158,11 @@ code{background:#111;padding:.05rem .3rem}
 /* Bildetekst-feltet på bildekortene */
 .bildetekst{font-size:.8rem;padding:.4rem .5rem;margin:0 4px 4px;width:calc(100% - 8px)}
 
+/* Lyd til videoen */
+.lyd-felt{display:grid;gap:.4rem;background:#1f1f1f;border:1px solid var(--kant);padding:.8rem}
+.lyd-felt audio{max-width:100%;height:36px}
+input[type=range]{accent-color:var(--aksent);width:min(240px,60vw)}
+
 /* Video på forsiden */
 .video-boks{display:grid;gap:.7rem;border-top:1px solid var(--kant);padding-top:1rem}
 .video-forhand{max-width:420px;background:#111;border:1px solid var(--kant)}

@@ -16,13 +16,19 @@
 <meta name="description" content="FAMILIENKARLZEN – familiens egen nettside.">
 
 <!-- Fonten Archivo fra Google Fonts (wdth 62–125 = smal til ekstra bred) -->
+<!-- Ikonet i nettleserfanen (krokodille). SVG for moderne nettlesere,
+     .ico for eldre, og apple-touch-icon når siden legges på hjemskjermen på iPhone -->
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#1c1c1c">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,100..900&display=swap" rel="stylesheet">
 
 <!-- Stilarket. ?v=16 er et versjonsnummer: øk det når du endrer style.css,
      så nettleseren henter den nye filen i stedet for en gammel kopi. -->
-<link rel="stylesheet" href="style.css?v=18">
+<link rel="stylesheet" href="style.css?v=19">
 
 <!-- Laster du siden på nytt, starter den helt fra toppen (ikke der du var) -->
 <script>
@@ -64,6 +70,12 @@
   <video id="heroVideo" muted loop playsinline autoplay preload="metadata" aria-hidden="true" hidden></video>
   <div class="hero-bunn">
     <!-- «Akkurat nå»-boksen. Vises bare når den er slått på -->
+    <!-- Lydknapp: vises bare når det er lagt inn lyd (redigeringssiden → Forsiden → Lyd).
+         Nettlesere tillater ikke lyd før man har trykket, derfor en knapp. -->
+    <button type="button" id="lydKnapp" class="lyd-knapp" aria-pressed="false" hidden>
+      <span class="lyd-ikon" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <span class="lyd-tekst">Lyd på</span>
+    </button>
     <p id="akkuratNa" class="akkurat-na avslor-fade" hidden>
       <span class="puls" aria-hidden="true"></span><b>Akkurat nå</b>
       <span id="akkuratTekst"></span><span id="akkuratDato" class="akkurat-dato"></span>
@@ -156,7 +168,7 @@
     innhold.src = "content.js?t=" + Date.now();
     innhold.onload = function(){
       var hoved = document.createElement("script");
-      hoved.src = "script.js?v=17";
+      hoved.src = "script.js?v=18";
       document.body.appendChild(hoved);
     };
     document.body.appendChild(innhold);

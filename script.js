@@ -267,6 +267,103 @@ if (video && SITE.heroVideo && !ROLIG && !sparData) {
 
 
 /* ---------------------------------------------------------------------
+   6b. LYD TIL VIDEOEN (valgfritt)
+   SITE.heroLyd = { start: "videos/…mp3", loop: "videos/…wav", volum: 0.8 }
+     start  spilles én gang (f.eks. «Kom igjen, det er tre kilometer igjen …»)
+     loop   bakgrunnslyd som gjentas sømløst etterpå (f.eks. hulestemning)
+     volum  0–1
+   Nettlesere tillater ikke lyd før man har trykket på noe, så lyden
+   startes med knappen «Lyd på». Da starter videoen også fra begynnelsen,
+   så lyden og bildene kommer i takt.
+   Lyden spilles med Web Audio, som kan gjenta en lyd helt uten hopp.
+   Den dempes gradvis når man scroller bort fra det store bildet.
+   --------------------------------------------------------------------- */
+const LYD = SITE.heroLyd || {};
+const lydKnapp = $("lydKnapp");
+if (lydKnapp && (LYD.start || LYD.loop) && (window.AudioContext || window.webkitAudioContext)) {
+  lydKnapp.hidden = false;
+  const VOLUM = Math.min(1, Math.max(0, LYD.volum === undefined ? 0.8 : Number(LYD.volum)));
+  let ctx = null, hoved = null, buffere = null, kilder = [], lydPa = false;
+
+  // Laster og pakker ut lydfilene (første gang man trykker)
+  async function lastLyd() {
+    ctx = new (window.AudioContext || window.webkitAudioContext)();
+    // iPhone: spill lyd selv om telefonen står på lydløs (Safari 17+)
+    if (navigator.audioSession) { try { navigator.audioSession.type = "playback"; } catch (_) {} }
+    hoved = ctx.createGain();
+    hoved.gain.value = 0;
+    hoved.connect(ctx.destination);
+    const hent = async url => {
+      if (!url) return null;
+      const data = await (await fetch(url)).arrayBuffer();
+      return new Promise((ok, feil) => ctx.decodeAudioData(data, ok, feil));   // virker også i eldre Safari
+    };
+    const [start, loop] = await Promise.all([hent(LYD.start), hent(LYD.loop)]);
+    buffere = { start, loop };
+  }
+
+  // Starter lyden: startlyden én gang, så bakgrunnslyden i loop rett etter
+  function spill() {
+    kilder.forEach(k => { try { k.stop(); } catch (_) {} });
+    kilder = [];
+    const t = ctx.currentTime + 0.05;
+    let loopStart = t;
+    if (buffere.start) {
+      const s = ctx.createBufferSource();
+      s.buffer = buffere.start; s.connect(hoved); s.start(t);
+      kilder.push(s);
+      loopStart = t + buffere.start.duration - 0.08;   // litt overlapp så det ikke blir et lite hull
+    }
+    if (buffere.loop) {
+      const l = ctx.createBufferSource();
+      l.buffer = buffere.loop; l.loop = true; l.connect(hoved); l.start(loopStart);
+      kilder.push(l);
+    }
+  }
+
+  // Ønsket volum: fullt på det store bildet, dempes mot 0 når man scroller ned
+  const malVolum = () => VOLUM * Math.max(0, 1 - scrollY / (innerHeight * 0.9));
+  const settVolum = (v, tid = 0.25) => { if (hoved) hoved.gain.setTargetAtTime(v, ctx.currentTime, tid); };
+
+  function oppdaterKnapp() {
+    lydKnapp.setAttribute("aria-pressed", String(lydPa));
+    lydKnapp.classList.toggle("pa", lydPa);
+    lydKnapp.querySelector(".lyd-tekst").textContent = lydPa ? "Lyd av" : "Lyd på";
+  }
+
+  lydKnapp.addEventListener("click", async () => {
+    if (lydPa) {                                   // slå AV: ton ut og stopp
+      lydPa = false; oppdaterKnapp();
+      settVolum(0, 0.15);
+      setTimeout(() => { if (!lydPa) kilder.forEach(k => { try { k.stop(); } catch (_) {} }); }, 800);
+      return;
+    }
+    lydKnapp.classList.add("laster");
+    try {
+      if (!ctx) await lastLyd();
+      await ctx.resume();
+      if (video && !video.hidden) { video.currentTime = 0; video.play().catch(() => {}); }   // start videoen på nytt, i takt
+      hoved.gain.setValueAtTime(0, ctx.currentTime);
+      spill();
+      lydPa = true; oppdaterKnapp();
+      settVolum(malVolum(), 0.3);                  // myk start
+    } catch (feil) {
+      lydKnapp.querySelector(".lyd-tekst").textContent = "Lyden kunne ikke spilles";
+    } finally {
+      lydKnapp.classList.remove("laster");
+    }
+  });
+
+  addEventListener("scroll", () => { if (lydPa) settVolum(malVolum()); }, { passive: true });
+  // Fanen skjult (bytter app/fane) → pause lyden, og fortsett når man kommer tilbake
+  document.addEventListener("visibilitychange", () => {
+    if (!ctx || !lydPa) return;
+    document.hidden ? ctx.suspend() : ctx.resume();
+  });
+}
+
+
+/* ---------------------------------------------------------------------
    7. PROSJEKTLISTER OG BILDET SOM FØLGER MUSA
    Når musa holdes over et prosjektnavn vises bildet oppe til høyre for
    pekeren. Tre ekstra kopier henger etter med ulik fart.

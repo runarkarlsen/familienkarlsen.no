@@ -12,6 +12,7 @@ Den passer for GitHub Pages og fungerer på PC, nettbrett og mobil.
 | `prosjekter.html`    | «Alle prosjekter» – vises når forsiden bare viser noen av dem. |
 | `style.css`          | Hele utseendet: farger, fonter, animasjoner og tilpasning til mobil. Nummererte deler. |
 | `script.js`          | Får begge sidene til å virke: innhold, bildebytting, karusell, fotoalbum, tekst som glir inn, myk scrolling, meny og innlogging. |
+| `favicon.svg`, `favicon.ico`, `apple-touch-icon.png` | Krokodille-ikonet i nettleserfanen og på hjemskjermen (iPhone). |
 | `vendor/lenis.min.js`| Ferdig bibliotek for myk scrolling ([Lenis](https://lenis.darkroom.engineering), MIT-lisens). Skal ikke endres. |
 | `content.js`         | **Alt innholdet**: tekst, bilder og prosjekter. Skrives om når du lagrer fra redigeringssiden. |
 | `images/`            | Felles bilder (forsiden, familiealbumet). |
@@ -116,6 +117,9 @@ Hvert prosjekt får sin egen side automatisk. Du fyller den ut på redigeringssi
 - **Akkurat nå:** En liten boks med pulserende prikk nederst på forsidebildet. Datoen settes automatisk.
 - **Video på forsiden:** Forsiden → Video. MP4, helst under 15 MB (maks 40 MB). Videoen spilles uten lyd i loop.
   Hvis den ikke kan spilles, eller den besøkende sparer data, vises bildene i stedet.
+- **Lyd til videoen:** Forsiden → «Lyd til videoen». *Startlyd* spilles én gang, og *bakgrunnslyd* gjentas sømløst etterpå
+  (bruk WAV for bakgrunnslyden). Forsiden får en «Lyd på»-knapp, siden nettlesere ikke tillater lyd før man har trykket.
+  Videoen starter fra begynnelsen når lyden slås på, og lyden dempes når man scroller nedover.
 - **Bildetekster:** Skriv i feltet under hvert bilde. Teksten vises i stor visning, sammen med «3 / 10».
 - **Effekter** (kan slås av og på):
   - *Svart-hvitt til farge:* bildene i albumene og karusellen får farge når du holder musa over (på PC).

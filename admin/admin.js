@@ -380,6 +380,7 @@
   const STANDARD = {
     antallPaForsiden: 0,
     navn: "", epost: "", instagram: "", heroBilder: [], heroVideo: "", heroTekst: [], band: "",
+    heroLyd: { start: "", loop: "", volum: 0.8 },
     akkuratNa: { vis: false, tekst: "", oppdatert: "" },
     prosjekterTittel: [], prosjekter: [], karusellTittel: [], karusell: [],
     omTittel: [], omTekst: [], fotUndertittel: [], kontaktBand: "", folgOss: "", personvern: "#",
@@ -447,6 +448,7 @@
     const d = { ...std, ...JSON.parse(JSON.stringify(site)) };         // kopi + manglende felt
     // Felt som selv er objekter må fylles ut hver for seg
     d.akkuratNa = { ...std.akkuratNa, ...(d.akkuratNa || {}) };
+    d.heroLyd = { ...std.heroLyd, ...(d.heroLyd || {}) };
     d.innstillinger = { ...std.innstillinger, ...(d.innstillinger || {}) };
     d.bildetekster = d.bildetekster || {};
     // Hvert prosjekt får alle feltene (nye felt for prosjektsiden legges til hvis de mangler)
@@ -589,7 +591,8 @@
         el("div", { class: "felter" }, linjeFelt("Tekst nederst på forsiden", "heroTekst")),
         el("h3", {}, "Forsidebilder"),
         bilderekke(data, "heroBilder"),
-        videoBoks()),
+        videoBoks(),
+        lydBoks()),
 
       seksjon("Rødt bånd", null,
         el("div", { class: "felter" }, tekstFelt("Tekst i båndet", "band"))),
@@ -1106,6 +1109,66 @@
     return boks;
   }
 
+  /* LYD TIL VIDEOEN
+     To filer: «startlyd» spilles én gang når man trykker «Lyd på»,
+     «bakgrunnslyd» gjentas sømløst etterpå. Begge er valgfrie.
+     Tips: bakgrunnslyd bør være WAV (MP3 gir et lite hopp hver gang den gjentas). */
+  const LYD_MAKS_MB = 15;
+  function lydBoks() {
+    const boks = el("div", { class: "video-boks" });
+    const fremdrift = el("p", { class: "fremdrift", role: "status" });
+    const felt = (nokkel, tittel, hjelp) => el("div", { class: "lyd-felt" },
+      el("strong", {}, tittel),
+      el("p", { class: "hjelp" }, hjelp),
+      data.heroLyd[nokkel]
+        ? el("div", { class: "rad" },
+            el("audio", { src: bildeUrl(data.heroLyd[nokkel]), controls: true, preload: "none" }),
+            el("span", { class: "filnavn" }, data.heroLyd[nokkel].split("/").pop()))
+        : el("p", { class: "hjelp" }, "Ingen fil valgt."),
+      el("div", { class: "rad" },
+        el("label", { class: "knapp liten" }, data.heroLyd[nokkel] ? "Bytt fil" : "+ Last opp",
+          el("input", { type: "file", accept: "audio/*,.mp3,.wav,.m4a", hidden: true,
+            onchange: async e => {
+              const fil = e.target.files[0]; e.target.value = "";
+              if (fil) { await lastOppLyd(fil, nokkel, fremdrift); tegnLyd(); }
+            } })),
+        data.heroLyd[nokkel]
+          ? el("button", { type: "button", class: "knapp liten fare",
+              onclick: () => { data.heroLyd[nokkel] = ""; markerEndret(); tegnLyd(); } }, "Fjern")
+          : null));
+    const tegnLyd = () => boks.replaceChildren(
+      el("h3", {}, "Lyd til videoen (valgfritt)"),
+      el("p", { class: "hjelp" }, "Forsiden får en «Lyd på»-knapp. Nettlesere tillater ikke at lyd starter av seg selv, " +
+        "så de besøkende må trykke. Videoen starter da fra begynnelsen, så lyden kommer i takt."),
+      felt("start", "Startlyd (spilles én gang)", "F.eks. «Kom igjen, det er tre kilometer igjen …». MP3 passer fint."),
+      felt("loop", "Bakgrunnslyd (gjentas)", "F.eks. hulestemning som går så lenge lyden er på. Bruk helst WAV, da blir det ingen hopp."),
+      el("label", { class: "inline-etikett" }, "Volum:",
+        el("input", { type: "range", min: 0, max: 100, step: 5, value: Math.round((data.heroLyd.volum ?? 0.8) * 100),
+          oninput: e => { data.heroLyd.volum = Number(e.target.value) / 100; e.target.nextSibling.textContent = e.target.value + " %"; markerEndret(); } }),
+        el("span", {}, Math.round((data.heroLyd.volum ?? 0.8) * 100) + " %")),
+      fremdrift);
+    tegnLyd();
+    return boks;
+  }
+
+  async function lastOppLyd(fil, nokkel, fremdrift) {
+    const mb = fil.size / 1048576;
+    if (mb > LYD_MAKS_MB) { fremdrift.textContent = "Lydfilen er " + mb.toFixed(0) + " MB. Maks er " + LYD_MAKS_MB + " MB."; return; }
+    fremdrift.textContent = "Laster opp lyd (" + mb.toFixed(1) + " MB) …";
+    try {
+      const ext = (fil.name.split(".").pop() || "mp3").toLowerCase().replace(/[^a-z0-9]/g, "") || "mp3";
+      const grunn = lagSlug(fil.name.replace(/\.[^.]+$/, "")) || "lyd";
+      const sti = "videos/" + grunn + "-" + Date.now().toString(36) + "." + ext;
+      await lagreFil(sti, Base64.fraBytes(new Uint8Array(await fil.arrayBuffer())), "Lastet opp lyd " + sti.split("/").pop());
+      lokaleBilder[sti] = URL.createObjectURL(fil);
+      data.heroLyd[nokkel] = sti;
+      markerEndret();
+      fremdrift.textContent = "Lyden er lastet opp. Trykk «Lagre endringer» for å bruke den.";
+    } catch (f) {
+      fremdrift.textContent = "Feil ved opplasting: " + f.message;
+    }
+  }
+
   async function lastOppVideo(fil, fremdrift) {
     const mb = fil.size / 1048576;
     if (mb > VIDEO_MAKS_MB) {
@@ -1150,6 +1213,8 @@
    heroBilder       Bildene som bytter på forsiden (hvert 5. sekund)
    heroVideo        Valgfri video på forsiden, f.eks. "videos/film.mp4"
                     (tom = bare bilder)
+   heroLyd          Valgfri lyd til forsidevideoen: start (spilles én gang),
+                    loop (gjentas) og volum (0–1). Startes med «Lyd på»-knappen.
    akkuratNa        «Akkurat nå»-boksen: vis (true/false), tekst og
                     oppdatert (dato, settes automatisk)
    heroTekst        Teksten nederst på forsiden. Hver linje = ny linje
