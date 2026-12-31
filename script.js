@@ -74,6 +74,9 @@ const lagSlug = t => (t || "").toLowerCase()
 const prosjektLenke = p =>
   (!p.lenke || p.lenke === "#") ? "prosjekt.html?p=" + encodeURIComponent(lagSlug(p.navn)) : p.lenke;
 
+// Er en fil en video? (ut fra filendelsen)
+const erVideo = s => /\.(mp4|webm|mov|m4v)$/i.test(s || "");
+
 // Skal vi spare på bevegelse? (innstilling i operativsystemet)
 const ROLIG = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -280,7 +283,42 @@ if (video && SITE.heroVideo && !ROLIG && !sparData) {
    --------------------------------------------------------------------- */
 const LYD = SITE.heroLyd || {};
 const lydKnapp = $("lydKnapp");
-if (lydKnapp && (LYD.start || LYD.loop) && (window.AudioContext || window.webkitAudioContext)) {
+// Lydkilde (velges på redigeringssiden): "filer" = egne lydfiler, "video" = lyden i videoen, "ingen"
+const LYDKILDE = LYD.kilde || ((LYD.start || LYD.loop) ? "filer" : "ingen");
+
+/* LYDEN I VIDEOEN
+   Videoen spilles alltid uten lyd først (ellers nekter nettleseren å starte
+   den). «Lyd på» slår på videoens egen lyd og starter den fra begynnelsen.
+   Lyden dempes når man scroller ned. (iPhone lar ikke nettsider styre
+   volumet på video, så der slås lyden helt av når det store bildet er ute av syne.) */
+if (lydKnapp && LYDKILDE === "video" && video && SITE.heroVideo && !video.hidden) {
+  lydKnapp.hidden = false;
+  const VOLUM = Math.min(1, Math.max(0, LYD.volum === undefined ? 0.8 : Number(LYD.volum)));
+  let lydPa = false;
+  const malVolum = () => VOLUM * Math.max(0, 1 - scrollY / (innerHeight * 0.9));
+  const oppdaterVideoLyd = () => {
+    const v = malVolum();
+    try { video.volume = v; } catch (_) {}
+    video.muted = !lydPa || v < 0.02;
+  };
+  const oppdaterKnapp = () => {
+    lydKnapp.setAttribute("aria-pressed", String(lydPa));
+    lydKnapp.classList.toggle("pa", lydPa);
+    lydKnapp.querySelector(".lyd-tekst").textContent = lydPa ? "Lyd av" : "Lyd på";
+  };
+  lydKnapp.addEventListener("click", () => {
+    lydPa = !lydPa;
+    if (lydPa) { video.currentTime = 0; }
+    oppdaterVideoLyd();
+    video.play().catch(() => {});
+    oppdaterKnapp();
+  });
+  addEventListener("scroll", () => { if (lydPa) oppdaterVideoLyd(); }, { passive: true });
+  document.addEventListener("visibilitychange", () => { if (lydPa) document.hidden ? video.pause() : video.play().catch(() => {}); });
+}
+
+/* EGNE LYDFILER (startlyd + bakgrunnslyd), se forklaringen over */
+if (lydKnapp && LYDKILDE === "filer" && (LYD.start || LYD.loop) && (window.AudioContext || window.webkitAudioContext)) {
   lydKnapp.hidden = false;
   const VOLUM = Math.min(1, Math.max(0, LYD.volum === undefined ? 0.8 : Number(LYD.volum)));
   let ctx = null, hoved = null, buffere = null, kilder = [], lydPa = false;
@@ -483,9 +521,20 @@ const lys = $("lysboks"), lysBilde = $("lysBilde");
 let lysListe = [], naa = 0;          // bildene i lysboksen og hvilket som vises
 
 // Viser bildet nr. naa, med bildetekst og teller ("3 / 10")
+// Video i lysboksen: med lyd og avspillingsknapper
+const lysVideo = $("lysVideo");
 function visLysBilde() {
   const src = lysListe[naa], tekst = TEKSTER[src] || "";
-  lysBilde.src = src;
+  if (erVideo(src) && lysVideo) {
+    lysBilde.hidden = true;
+    lysVideo.hidden = false;
+    lysVideo.src = src;
+    lysVideo.play().catch(() => {});              // man har klikket, så lyd er lov
+  } else {
+    if (lysVideo) { lysVideo.pause(); lysVideo.hidden = true; lysVideo.removeAttribute("src"); }
+    lysBilde.hidden = false;
+    lysBilde.src = src;
+  }
   lysBilde.alt = tekst;
   $("lysTekst").textContent = tekst;
   $("lysTekst").hidden = !tekst;                          // ingen tekst → ingen boks
@@ -502,6 +551,7 @@ function apne(bilder, n) {
 }
 function lukk() {
   if (lys.hidden) return;
+  if (lysVideo) { lysVideo.pause(); lysVideo.removeAttribute("src"); lysVideo.load(); }
   lys.hidden = true;
   document.body.classList.remove("lys-apen");
   stoppScroll(false);
@@ -521,7 +571,7 @@ lys.addEventListener("click", e => {
 
 // Sveip til siden på mobil for å bla
 let sveipStart = null;
-lys.addEventListener("touchstart", e => { sveipStart = e.touches[0].clientX; }, { passive: true });
+lys.addEventListener("touchstart", e => { sveipStart = e.target.closest("video") ? null : e.touches[0].clientX; }, { passive: true });
 lys.addEventListener("touchend", e => {
   if (sveipStart === null) return;
   const dx = e.changedTouches[0].clientX - sveipStart;
@@ -569,16 +619,42 @@ if (karBilder.length) {
 if (prosjekt) {
   const album = liste(prosjekt.bilder);
   album.forEach((src, n) => {
-    const f = lag("figure", "avslor-fade"), k = lag("button"), i = new Image();
+    const f = lag("figure", "avslor-fade"), k = lag("button");
     k.type = "button";
-    k.setAttribute("aria-label", "Åpne bilde " + (n + 1) + " stort");
-    i.src = src; i.alt = TEKSTER[src] || ""; i.loading = "lazy";
-    i.onerror = () => f.remove();
+    let medie;
+    if (erVideo(src)) {
+      // Videosnutt: spilles stille i loop mens den er på skjermen (som et levende bilde).
+      // Klikk åpner den stort med lyd og avspillingsknapper.
+      medie = lag("video");
+      medie.muted = true; medie.loop = true; medie.playsInline = true;
+      medie.setAttribute("muted", ""); medie.setAttribute("playsinline", "");
+      medie.preload = "metadata";
+      medie.src = src + "#t=0.1";               // #t=0.1 viser første bilde som forhåndsvisning (også på iPhone)
+      f.classList.add("er-video");
+      k.setAttribute("aria-label", "Spill av video " + (n + 1) + " stort, med lyd");
+      k.append(medie, lag("span", "video-merke", "▶"));
+    } else {
+      medie = new Image();
+      medie.src = src; medie.alt = TEKSTER[src] || ""; medie.loading = "lazy";
+      k.setAttribute("aria-label", "Åpne bilde " + (n + 1) + " stort");
+      k.append(medie);
+    }
+    medie.onerror = () => f.remove();
     f.style.setProperty("--i", n % 3);         // små forsinkelser så de ikke kommer helt samtidig
     k.onclick = () => apne(album, n);
-    k.append(i); f.append(k);
+    f.append(k);
     $("album").append(f);
   });
+
+  // Videosnutter spilles bare mens de er på skjermen (sparer strøm og data)
+  if ("IntersectionObserver" in window && !ROLIG) {
+    const vaktVideo = new IntersectionObserver(el => el.forEach(o => {
+      const v = o.target.querySelector("video");
+      if (!v) return;
+      o.isIntersecting ? v.play().catch(() => {}) : v.pause();
+    }), { threshold: 0.3 });
+    document.querySelectorAll(".album figure.er-video").forEach(f => vaktVideo.observe(f));
+  }
 }
 
 
@@ -602,7 +678,7 @@ if (document.body.classList.contains("parallakse") && "IntersectionObserver" in 
       const r = f.getBoundingClientRect();
       // -1 når bildet er nederst på skjermen, 0 i midten, 1 øverst
       const p = (r.top + r.height / 2 - h / 2) / (h / 2 + r.height / 2);
-      const img = f.querySelector("img");
+      const img = f.querySelector("img, video");
       if (img) img.style.setProperty("--py", (-p * STYRKE).toFixed(2) + "%");
     });
     requestAnimationFrame(parallakse);

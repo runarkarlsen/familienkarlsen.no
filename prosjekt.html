@@ -29,7 +29,7 @@
 
 <!-- Stilarket. ?v=16 er et versjonsnummer: øk det når du endrer style.css,
      så nettleseren henter den nye filen i stedet for en gammel kopi. -->
-<link rel="stylesheet" href="style.css?v=19">
+<link rel="stylesheet" href="style.css?v=20">
 
 <!-- Laster du et prosjekt på nytt, starter nettsiden helt på nytt fra forsiden -->
 <script>
@@ -115,6 +115,7 @@
   <button class="lukk" type="button" aria-label="Lukk">×</button>
   <button class="bla forrige" type="button" aria-label="Forrige bilde">‹</button>
   <img id="lysBilde" alt="">
+  <video id="lysVideo" controls playsinline hidden></video>   <!-- videosnutter vises her, med lyd -->
   <button class="bla neste" type="button" aria-label="Neste bilde">›</button>
   <span id="lysTeller" aria-hidden="true"></span>      <!-- "3 / 10" -->
   <p id="lysTekst" hidden></p>                          <!-- bildetekst (settes på redigeringssiden) -->
@@ -153,7 +154,7 @@
     innhold.src = "content.js?t=" + Date.now();
     innhold.onload = function(){
       var hoved = document.createElement("script");
-      hoved.src = "script.js?v=18";
+      hoved.src = "script.js?v=19";
       document.body.appendChild(hoved);
     };
     document.body.appendChild(innhold);

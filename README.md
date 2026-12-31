@@ -129,6 +129,22 @@ Hvert prosjekt får sin egen side automatisk. Du fyller den ut på redigeringssi
 - **Laste siden på nytt:** forsiden starter alltid helt fra toppen.
   Laster du en prosjektside på nytt, går du tilbake til forsiden.
 
+## Video og lyd
+
+**Startvideoen på forsiden** kan ha lyd på tre måter (velg under «Lydkilde» på redigeringssiden):
+
+- **Ingen lyd**: ingen «Lyd på»-knapp.
+- **Lyden i videoen**: bruker lyden som allerede ligger i videofilen. Når man trykker «Lyd på», starter videoen fra begynnelsen med lyd.
+- **Egne lydfiler**: en startlyd som spilles én gang og en bakgrunnslyd som gjentas (som hulelyden).
+
+Nettlesere lar aldri lyd starte av seg selv, så de besøkende må alltid trykke på knappen. Lyden dempes når man scroller bort fra videoen.
+
+**Videosnutter i prosjektalbumene:** trykk «+ Legg til bilder / video» i et fotoalbum. Snuttene spilles stille i albumet (med et ▶-merke) og med lyd og kontroller når man trykker på dem. Tips:
+
+- Bruk MP4 (H.264), helst under 15 MB (maks 40 MB), og gjerne 5–20 sekunder.
+- iPhone-videoer (.mov/HEVC) spilles ikke alltid i Chrome på PC. Velg Innstillinger → Kamera → Formater → «Mest kompatibel», eller gjør om med HandBrake (forhåndsinnstillingen «Fast 1080p30»).
+- Videoer kan ikke brukes som forsidebilde eller i prosjektkortene, bare i albumene.
+
 ## Endre ting for hånd
 
 - **Tekst og bilder:** `content.js`. Øverst i filen står hva hvert felt betyr.

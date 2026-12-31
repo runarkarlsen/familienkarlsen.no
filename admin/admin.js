@@ -87,6 +87,17 @@
   // Sikrer at et felt er en liste
   const liste = v => Array.isArray(v) ? v : (v ? [v] : []);
 
+  // Er filen en video? (ut fra filendelsen)
+  const erVideo = s => /\.(mp4|webm|mov|m4v)$/i.test(s || "");
+
+  // Forhåndsvisning av et bilde ELLER en video (video får et ▶-merke)
+  function medie(sti, ekstra = {}) {
+    if (!erVideo(sti)) return el("img", { src: bildeUrl(sti), alt: "", loading: "lazy", ...ekstra });
+    return el("span", { class: "video-forhand-liten" },
+      el("video", { src: bildeUrl(sti) + "#t=0.1", muted: true, preload: "metadata", playsInline: true }),
+      el("span", { class: "video-merke-admin" }, "▶"));
+  }
+
   // Bytter plass på to elementer i en liste (brukes av pilknappene)
   function flytt(arr, fra, til) {
     if (til < 0 || til >= arr.length) return;
@@ -380,7 +391,7 @@
   const STANDARD = {
     antallPaForsiden: 0,
     navn: "", epost: "", instagram: "", heroBilder: [], heroVideo: "", heroTekst: [], band: "",
-    heroLyd: { start: "", loop: "", volum: 0.8 },
+    heroLyd: { kilde: "", start: "", loop: "", volum: 0.8 },
     akkuratNa: { vis: false, tekst: "", oppdatert: "" },
     prosjekterTittel: [], prosjekter: [], karusellTittel: [], karusell: [],
     omTittel: [], omTekst: [], fotUndertittel: [], kontaktBand: "", folgOss: "", personvern: "#",
@@ -403,7 +414,7 @@
 
       // Bare bildefiler under images/ tas med i biblioteket
       bibliotek = liste(tre.tree)
-        .filter(f => f.type === "blob" && f.path.startsWith("images/") && /\.(jpe?g|png|gif|webp|avif|svg)$/i.test(f.path))
+        .filter(f => f.type === "blob" && f.path.startsWith("images/") && /\.(jpe?g|png|gif|webp|avif|svg|mp4|webm|mov|m4v)$/i.test(f.path))
         .map(f => lagBibliotekPost(f.path, f.sha));
       sorterBibliotek();
 
@@ -640,13 +651,14 @@
   // Viser bildene i en liste med knapper for å flytte og fjerne.
   // obj[nokkel] er listen, f.eks. data.heroBilder eller et prosjekts bilder.
   // mappe = hvor nye bilder lastes opp når man trykker «Legg til bilder» her
-  function bilderekke(obj, nokkel, mappe = "images") {
+  // video = true → det er lov å velge og laste opp videosnutter her (prosjektalbum)
+  function bilderekke(obj, nokkel, mappe = "images", video = false) {
     const boks = el("div", { class: "bilderekke" });
     const tegnRekke = () => {
       const arr = obj[nokkel] = liste(obj[nokkel]);
       boks.replaceChildren(
         ...arr.map((sti, i) => el("div", { class: "bildekort" },
-          el("img", { src: bildeUrl(sti), alt: "", loading: "lazy" }),
+          medie(sti),
           el("div", { class: "filnavn", title: sti }, sti.split("/").pop()),
           bildetekstFelt(sti),
           el("div", { class: "verktoy" },
@@ -657,9 +669,9 @@
             el("button", { type: "button", class: "ikon slett", "aria-label": "Fjern fra listen",
               onclick: () => { arr.splice(i, 1); markerEndret(); tegnRekke(); } }, "✕")))),
         el("button", { type: "button", class: "legg-til",
-          onclick: () => apneVelger({ flere: true, mappe, ferdig: stier => {
+          onclick: () => apneVelger({ flere: true, mappe, video, ferdig: stier => {
             arr.push(...stier); if (stier.length) markerEndret(); tegnRekke();
-          } }) }, "+ Legg til bilder"));
+          } }) }, video ? "+ Legg til bilder / video" : "+ Legg til bilder"));
     };
     tegnRekke();
     return boks;
@@ -731,7 +743,8 @@
                 avsnittFelt("Tekst på prosjektsiden", "tekst", p)),
               el("h3", {}, "Fotoalbum"),
               el("p", { class: "hjelp" }, "Nye bilder du laster opp her havner i mappen " + prosjektMappe(p) + "/"),
-              bilderekke(p, "bilder", prosjektMappe(p)),
+              el("p", { class: "hjelp" }, "Du kan også legge inn korte videosnutter (MP4, helst under 15 MB). De spilles stille i albumet og med lyd når man trykker på dem."),
+              bilderekke(p, "bilder", prosjektMappe(p), true),
               p.lenke ? el("p", { class: "hjelp" }, "Merk: prosjektet har en ekstern lenke, så prosjektsiden brukes ikke. Tøm lenkefeltet for å bruke den.")
                       : el("p", { class: "hjelp" }, el("a", { href: "../prosjekt.html?p=" + encodeURIComponent(lagSlug(p.navn)), target: "_blank", rel: "noopener" },
                           "Åpne prosjektsiden ↗"), " (viser sist lagrede versjon)")));
@@ -813,7 +826,7 @@
         el("div", { class: "bilderekke" }, ...bilder.map(b => {
           const steder = brukesI(b.sti);
           return el("div", { class: "bildekort" },
-            el("img", { src: bildeUrl(b.sti), alt: "", loading: "lazy" }),
+            medie(b.sti),
             el("div", { class: "filnavn", title: b.navn }, b.navn),
             el("div", { class: "filnavn" }, steder.length ? "Brukes: " + steder.join(", ") : "Ikke i bruk"),
             bildetekstFelt(b.sti),
@@ -829,7 +842,7 @@
       el("div", { class: "rad" },
         el("label", { class: "inline-etikett" }, "Last opp til:", malMappe),
         el("label", { class: "knapp" }, "+ Last opp bilder",
-          el("input", { type: "file", accept: "image/*", multiple: true, hidden: true,
+          el("input", { type: "file", accept: "image/*,video/mp4,video/webm,video/quicktime,.mov,.m4v", multiple: true, hidden: true,
             onchange: async e => {
               await lastOpp([...e.target.files], fremdrift, malMappe.value);
               e.target.value = "";
@@ -954,6 +967,8 @@
     $("velgerMappe").textContent = "Nye bilder lastes opp til " + (valg.mappe || "images") + "/";
     $("velgerOk").textContent = valg.flere ? "Legg til valgte" : "Bruk valgt bilde";
     nyeIVelger.clear();
+    $("velgerOpplast").accept = valg.video ? "image/*,video/mp4,video/webm,video/quicktime,.mov,.m4v" : "image/*";
+    $("velgerOpplast").parentNode.firstChild.textContent = valg.video ? "+ Last opp bilder eller video" : "+ Last opp nye bilder";
     tegnVelger();
     $("velger").hidden = false;
     document.body.classList.add("vindu-apen");
@@ -963,8 +978,10 @@
   // Bildene vises gruppert per mappe, med prosjektets egen mappe øverst
   function tegnVelger() {
     // Nyopplastede bilder først (merket «NY»), deretter resten gruppert per mappe
-    const nye = bibliotek.filter(b => nyeIVelger.has(b.sti));
-    const grupper = grupperEtterMappe(bibliotek.filter(b => !nyeIVelger.has(b.sti)), velgerValg.mappe);
+    // Videoer vises bare der de er lov (prosjektalbum)
+    const tilgjengelig = bibliotek.filter(b => velgerValg.video || !erVideo(b.sti));
+    const nye = tilgjengelig.filter(b => nyeIVelger.has(b.sti));
+    const grupper = grupperEtterMappe(tilgjengelig.filter(b => !nyeIVelger.has(b.sti)), velgerValg.mappe);
     if (nye.length) grupper.unshift(["__nye", nye]);
     $("velgerRutenett").replaceChildren(...grupper.flatMap(([mappe, bilder]) => [
       el("h3", { class: "velger-mappe" }, mappe === "__nye" ? "✨ Nettopp lastet opp" : "📁 " + mappeTittel(mappe)),
@@ -976,7 +993,7 @@
             else valgte = velgerValg.flere ? [...valgte, b.sti] : [b.sti];   // ett bilde om gangen hvis "flere" er false
             tegnVelger();
           } },
-          el("img", { src: bildeUrl(b.sti), alt: "", loading: "lazy" })))]));
+          medie(b.sti)))]));
     if (!bibliotek.length) $("velgerRutenett").append(el("p", { class: "hjelp" }, "Ingen bilder ennå. Last opp noen!"));
   }
   function lukkVelger() { $("velger").hidden = true; velgerValg = null; document.body.classList.remove("vindu-apen"); }
@@ -1051,7 +1068,18 @@
       const fil = filer[i];
       fremdriftEl.textContent = "Laster opp " + (i + 1) + " av " + filer.length + ": " + fil.name + " …";
       try {
-        const { blob, ext } = await komprimer(fil);
+        // Videosnutter lastes opp som de er (bilder gjøres mindre)
+        let blob, ext;
+        if (fil.type.startsWith("video/") || erVideo(fil.name)) {
+          const mb = fil.size / 1048576;
+          if (mb > VIDEO_MAKS_MB) throw new Error("«" + fil.name + "» er " + mb.toFixed(0) + " MB (maks " + VIDEO_MAKS_MB + " MB). Gjør den mindre med HandBrake.");
+          if (mb > VIDEO_ADVARSEL_MB && !confirm("«" + fil.name + "» er " + mb.toFixed(0) + " MB. Store videoer laster tregt på mobil. Laste opp likevel?")) continue;
+          blob = fil;
+          ext = (fil.name.split(".").pop() || "mp4").toLowerCase();
+          if (!/^(mp4|webm|mov|m4v)$/.test(ext)) ext = "mp4";
+        } else {
+          ({ blob, ext } = await komprimer(fil));
+        }
         const navn = trygtNavn(fil.name, ext, mappe), sti = mappe + "/" + navn;
         const b64 = Base64.fraBytes(new Uint8Array(await blob.arrayBuffer()));
         const svar = await lagreFil(sti, b64, "Lastet opp bilde " + sti);
@@ -1064,7 +1092,7 @@
     }
     fremdriftEl.textContent = feil.length
       ? "Ferdig med feil: " + feil.join(" ")
-      : (nye.length === 1 ? "1 bilde lastet opp." : nye.length + " bilder lastet opp.");
+      : (nye.length === 1 ? "1 fil lastet opp." : nye.length + " filer lastet opp.");
     sorterBibliotek();
     return nye;
   }
@@ -1136,17 +1164,29 @@
           ? el("button", { type: "button", class: "knapp liten fare",
               onclick: () => { data.heroLyd[nokkel] = ""; markerEndret(); tegnLyd(); } }, "Fjern")
           : null));
-    const tegnLyd = () => boks.replaceChildren(
+    // Hvilken lyd skal «Lyd på»-knappen spille?
+    if (!data.heroLyd.kilde) data.heroLyd.kilde = (data.heroLyd.start || data.heroLyd.loop) ? "filer" : "ingen";
+    const kildeValg = (verdi, tekst, hjelp) => el("label", { class: "avkryss liten-avkryss" },
+      el("input", { type: "radio", name: "lydkilde", value: verdi, checked: data.heroLyd.kilde === verdi,
+        onchange: () => { data.heroLyd.kilde = verdi; markerEndret(); tegnLyd(); } }),
+      el("span", {}, el("strong", {}, tekst), hjelp ? el("small", {}, hjelp) : null));
+    // (null-verdier filtreres bort, ellers vises de som teksten «null»)
+    const tegnLyd = () => boks.replaceChildren(...[
       el("h3", {}, "Lyd til videoen (valgfritt)"),
       el("p", { class: "hjelp" }, "Forsiden får en «Lyd på»-knapp. Nettlesere tillater ikke at lyd starter av seg selv, " +
         "så de besøkende må trykke. Videoen starter da fra begynnelsen, så lyden kommer i takt."),
-      felt("start", "Startlyd (spilles én gang)", "F.eks. «Kom igjen, det er tre kilometer igjen …». MP3 passer fint."),
-      felt("loop", "Bakgrunnslyd (gjentas)", "F.eks. hulestemning som går så lenge lyden er på. Bruk helst WAV, da blir det ingen hopp."),
+      el("fieldset", { class: "passord-valg" }, el("legend", {}, "Lydkilde"),
+        kildeValg("ingen", "Ingen lyd", "Ingen «Lyd på»-knapp."),
+        kildeValg("video", "Lyden i videoen", "Bruker lyden som allerede ligger i videoen du har lastet opp."),
+        kildeValg("filer", "Egne lydfiler", "En startlyd som spilles én gang, og en bakgrunnslyd som gjentas.")),
+      data.heroLyd.kilde === "filer" ? felt("start", "Startlyd (spilles én gang)", "F.eks. «Kom igjen, det er tre kilometer igjen …». MP3 passer fint.") : null,
+      data.heroLyd.kilde === "filer" ? felt("loop", "Bakgrunnslyd (gjentas)", "F.eks. hulestemning som går så lenge lyden er på. Bruk helst WAV, da blir det ingen hopp.") : null,
+      data.heroLyd.kilde === "video" && !data.heroVideo ? el("p", { class: "melding feil" }, "Last opp en video over først.") : null,
       el("label", { class: "inline-etikett" }, "Volum:",
         el("input", { type: "range", min: 0, max: 100, step: 5, value: Math.round((data.heroLyd.volum ?? 0.8) * 100),
           oninput: e => { data.heroLyd.volum = Number(e.target.value) / 100; e.target.nextSibling.textContent = e.target.value + " %"; markerEndret(); } }),
         el("span", {}, Math.round((data.heroLyd.volum ?? 0.8) * 100) + " %")),
-      fremdrift);
+      fremdrift].filter(Boolean));
     tegnLyd();
     return boks;
   }
@@ -1213,8 +1253,9 @@
    heroBilder       Bildene som bytter på forsiden (hvert 5. sekund)
    heroVideo        Valgfri video på forsiden, f.eks. "videos/film.mp4"
                     (tom = bare bilder)
-   heroLyd          Valgfri lyd til forsidevideoen: start (spilles én gang),
-                    loop (gjentas) og volum (0–1). Startes med «Lyd på»-knappen.
+   heroLyd          Lyd til forsidevideoen. kilde: "ingen", "video" (lyden i
+                    videoen) eller "filer" (start spilles én gang, loop gjentas).
+                    volum (0–1). Startes med «Lyd på»-knappen.
    akkuratNa        «Akkurat nå»-boksen: vis (true/false), tekst og
                     oppdatert (dato, settes automatisk)
    heroTekst        Teksten nederst på forsiden. Hver linje = ny linje
@@ -1230,7 +1271,8 @@
                                   eller en adresse til en annen nettside
                       undertittel f.eks. "Sommeren 2025"
                       tekst       avsnittene på prosjektsiden
-                      bilder      fotoalbumet på prosjektsiden
+                      bilder      fotoalbumet på prosjektsiden (bilder og korte
+                                  videosnutter, f.eks. "images/vietnam/hule.mp4")
                       skjult      true = arkivert (vises ikke på nettsiden)
    karusellTittel   Overskriften over bildekarusellen
    karusell         Bildene i karusellen, i rekkefølge
